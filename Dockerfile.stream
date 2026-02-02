@@ -1,5 +1,5 @@
 # 构建阶段
-FROM rust:1.70-alpine AS builder
+FROM rust:1.79-alpine AS builder
 
 # 设置环境变量
 ENV CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse
