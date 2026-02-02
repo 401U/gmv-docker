@@ -1,0 +1,6 @@
+[submodule "gmv-src"]
+	path = gmv-src
+	url = https://github.com/epimore/gmv
+[submodule "gmv-vision"]
+	path = gmv-vision
+	url = https://github.com/epimore/gmv-vision

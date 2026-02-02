@@ -1,0 +1,28 @@
+version: '3.8'
+
+networks:
+  gmv-network:
+    driver: bridge
+
+volumes:
+  videos:
+  logs:
+
+services:
+  # 流媒体服务
+  gmv-stream:
+    build:
+      context: .
+      dockerfile: Dockerfile.stream
+    environment:
+      HOOK_URI: ${HOOK_URI:-http://127.0.0.1:18567/session/hook}
+      PROXY_ADDR: http://${WAN_IP:-127.0.0.1}
+    volumes:
+      - videos:/app/videos
+      - logs:/app/logs
+    networks:
+      - gmv-network
+    restart: unless-stopped
+    ports:
+      - "18569:18568/udp"
+      - "18571:18570/tcp"

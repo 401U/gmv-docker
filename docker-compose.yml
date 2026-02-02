@@ -1,0 +1,100 @@
+version: '3.8'
+
+networks:
+  gmv-network:
+    driver: bridge
+
+volumes:
+  mysql-data:
+  videos:
+  pics:
+  logs:
+
+services:
+  # 数据库服务
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: gmv
+      MYSQL_USER: gmv
+      MYSQL_PASSWORD: gmv
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./gmv-src/session/assets/mysql_57_init.zip:/docker-entrypoint-initdb.d/init.zip
+    networks:
+      - gmv-network
+    restart: unless-stopped
+    ports:
+      - "3306:3306"
+
+  # 信令服务
+  gmv-session:
+    build:
+      context: .
+      dockerfile: Dockerfile.session
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: gmv
+      DB_USER: gmv
+      DB_PASS: gmv
+      LAN_IP: gmv-session
+      WAN_IP: ${WAN_IP:-127.0.0.1}
+      SIP_PORT: 5060
+      HTTP_SOURCE: http://gmv-session:18567
+      ALARM_ENABLE: false
+      VIDEO_STORAGE: ./videos/down
+      PICS_ENABLE: false
+      STREAM_S1_PUB_IP: gmv-stream
+      STREAM_S1_PUB_PORT: 18568
+      STREAM_S1_LOCAL_IP: gmv-stream
+      STREAM_S1_LOCAL_PORT: 18570
+    volumes:
+      - videos:/app/videos
+      - pics:/app/pics
+      - logs:/app/logs
+    networks:
+      - gmv-network
+    restart: unless-stopped
+    ports:
+      - "5060:5060/tcp"
+      - "5060:5060/udp"
+      - "18567:18567/tcp"
+    depends_on:
+      - db
+
+  # 流媒体服务
+  gmv-stream:
+    build:
+      context: .
+      dockerfile: Dockerfile.stream
+    environment:
+      HOOK_URI: http://gmv-session:18567/session/hook
+      PROXY_ADDR: http://${WAN_IP:-127.0.0.1}
+    volumes:
+      - videos:/app/videos
+      - logs:/app/logs
+    networks:
+      - gmv-network
+    restart: unless-stopped
+    ports:
+      - "18568:18568/udp"
+      - "18570:18570/tcp"
+    depends_on:
+      - gmv-session
+
+  # 前端服务
+  gmv-frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    environment:
+      API_BASE_URL: http://${WAN_IP:-127.0.0.1}:18567
+    ports:
+      - "80:80"
+    networks:
+      - gmv-network
+    restart: unless-stopped
+    depends_on:
+      - gmv-session

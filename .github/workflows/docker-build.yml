@@ -1,0 +1,180 @@
+name: Docker Build and Push
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Determine build type
+        id: build-type
+        run: |
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            echo "::set-output name=type::release"
+            echo "::set-output name=tag::${{ github.ref_name }}"
+          else
+            echo "::set-output name=type::debug"
+            echo "::set-output name=tag::${{ github.sha }}"
+          fi
+
+      - name: Extract metadata for Docker (release)
+        if: steps.build-type.outputs.type == 'release'
+        id: meta-release
+        uses: docker/metadata-action@v5
+        with:
+          images: |
+            ghcr.io/401U/gmv
+            ghcr.io/401U/gmv-session
+            ghcr.io/401U/gmv-stream
+            ghcr.io/401U/gmv-frontend
+          tags: |
+            type=ref,event=tag
+            latest
+
+      - name: Extract metadata for Docker (debug)
+        if: steps.build-type.outputs.type == 'debug'
+        id: meta-debug
+        uses: docker/metadata-action@v5
+        with:
+          images: |
+            ghcr.io/401U/gmv
+            ghcr.io/401U/gmv-session
+            ghcr.io/401U/gmv-stream
+            ghcr.io/401U/gmv-frontend
+          tags: |
+            type=ref,event=branch,suffix=-debug
+            type=sha,format=short,suffix=-debug
+
+      - name: Build and push gmv (full) - release
+        if: steps.build-type.outputs.type == 'release'
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta-release.outputs.tags }}
+          labels: ${{ steps.meta-release.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push gmv (full) - debug
+        if: steps.build-type.outputs.type == 'debug'
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta-debug.outputs.tags }}
+          labels: ${{ steps.meta-debug.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push gmv-session - release
+        if: steps.build-type.outputs.type == 'release'
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile.session
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/401U/gmv-session:${{ steps.build-type.outputs.tag }},ghcr.io/401U/gmv-session:latest
+          labels: ${{ steps.meta-release.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push gmv-session - debug
+        if: steps.build-type.outputs.type == 'debug'
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile.session
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/401U/gmv-session:${{ steps.build-type.outputs.tag }}-debug
+          labels: ${{ steps.meta-debug.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push gmv-stream - release
+        if: steps.build-type.outputs.type == 'release'
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile.stream
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/401U/gmv-stream:${{ steps.build-type.outputs.tag }},ghcr.io/401U/gmv-stream:latest
+          labels: ${{ steps.meta-release.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push gmv-stream - debug
+        if: steps.build-type.outputs.type == 'debug'
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile.stream
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/401U/gmv-stream:${{ steps.build-type.outputs.tag }}-debug
+          labels: ${{ steps.meta-debug.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push gmv-frontend - release
+        if: steps.build-type.outputs.type == 'release'
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile.frontend
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/401U/gmv-frontend:${{ steps.build-type.outputs.tag }},ghcr.io/401U/gmv-frontend:latest
+          labels: ${{ steps.meta-release.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push gmv-frontend - debug
+        if: steps.build-type.outputs.type == 'debug'
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile.frontend
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/401U/gmv-frontend:${{ steps.build-type.outputs.tag }}-debug
+          labels: ${{ steps.meta-debug.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
