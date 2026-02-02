@@ -1,10 +1,7 @@
 # 构建阶段
-FROM rust:nightly-alpine3.18 AS builder
+FROM alpine:3.18 AS builder
 
-# 设置环境变量
-ENV CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse
-
-# 安装构建依赖
+# 安装必要的系统依赖
 RUN apk add --no-cache \
     build-base \
     clang \
@@ -13,7 +10,17 @@ RUN apk add --no-cache \
     ffmpeg-dev \
     openssl-dev \
     musl-dev \
-    git
+    git \
+    curl \
+    tar \
+    gzip
+
+# 手动安装最新版本的 Rust
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+
+# 配置环境变量
+ENV PATH="/root/.cargo/bin:$PATH"
+ENV CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse
 
 # 设置工作目录
 WORKDIR /app
