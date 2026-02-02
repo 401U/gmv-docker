@@ -1,5 +1,5 @@
 # 构建阶段
-FROM rust:nightly-alpine AS builder
+FROM rust:nightly-alpine3.18 AS builder
 
 # 设置环境变量
 ENV CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse
