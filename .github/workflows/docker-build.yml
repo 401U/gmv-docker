@@ -23,6 +23,49 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y nasm pkg-config
+
+      - name: Build and install FFmpeg 6.1
+        run: |
+          git clone --depth=1 https://github.com/FFmpeg/FFmpeg -b release/6.1
+          cd FFmpeg
+          ./configure --enable-shared --prefix=/usr/local
+          make -j$(nproc)
+          sudo make install
+          sudo ldconfig
+
+      - name: Set up Rust
+        uses: actions-rs/toolchain@v1
+        with:
+          toolchain: stable
+          override: true
+
+      - name: Build session service
+        working-directory: ./gmv-src/session
+        env:
+          PKG_CONFIG_PATH: /usr/local/lib/pkgconfig
+        run: |
+          cargo build --release
+
+      - name: Build stream service
+        working-directory: ./gmv-src/stream
+        env:
+          PKG_CONFIG_PATH: /usr/local/lib/pkgconfig
+        run: |
+          cargo build --release
+
+      - name: Create build directory
+        run: |
+          mkdir -p build
+
+      - name: Copy build artifacts
+        run: |
+          cp gmv-src/session/target/release/gmv-session build/
+          cp gmv-src/stream/target/release/gmv-stream build/
+
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
 

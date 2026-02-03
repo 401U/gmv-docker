@@ -1,41 +1,3 @@
-# 构建阶段
-FROM alpine:3.18 AS builder
-
-# 安装必要的系统依赖
-RUN apk add --no-cache \
-    build-base \
-    clang \
-    llvm \
-    pkgconf \
-    ffmpeg-dev \
-    openssl-dev \
-    musl-dev \
-    git \
-    curl \
-    tar \
-    gzip
-
-# 手动安装最新版本的 Rust
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-
-# 配置环境变量
-ENV PATH="/root/.cargo/bin:$PATH"
-ENV CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse
-
-# 设置工作目录
-WORKDIR /app
-
-# 复制子模块中的代码
-COPY gmv-src/ /app/
-
-# 构建 session 服务
-WORKDIR /app/session
-RUN cargo build --release
-
-# 构建 stream 服务
-WORKDIR /app/stream
-RUN cargo build --release
-
 # 运行阶段
 FROM alpine:3.18 AS runner
 
@@ -52,13 +14,13 @@ RUN addgroup -S gmv && adduser -S gmv -G gmv
 # 设置工作目录
 WORKDIR /app
 
-# 从构建阶段复制构建产物
-COPY --from=builder /app/session/target/release/gmv-session /app/
-COPY --from=builder /app/stream/target/release/gmv-stream /app/
+# 从容器外拷贝构建产物（假设构建产物在 ./build 目录下）
+COPY ./build/gmv-session /app/
+COPY ./build/gmv-stream /app/
 
 # 复制配置文件和资源
-COPY --from=builder /app/session/assets /app/session/assets
-COPY --from=builder /app/stream/assets /app/stream/assets
+COPY ./gmv-src/session/assets /app/session/assets
+COPY ./gmv-src/stream/assets /app/stream/assets
 
 # 创建配置目录
 RUN mkdir -p /app/config

@@ -45,12 +45,40 @@ cd gmv-docker
 git submodule update --init --recursive
 ```
 
-### 3. 构建 Docker 镜像
+### 3. 构建项目（本地）
 
-#### 构建完整服务镜像
+使用提供的构建脚本在本地构建项目：
 
 ```bash
+# 赋予脚本执行权限
+chmod +x build.sh
+
+# 运行构建脚本
+./build.sh
+```
+
+构建脚本会：
+1. 安装必要的系统依赖
+2. 构建和安装 FFmpeg 6.1
+3. 构建 session 和 stream 服务
+4. 将构建产物复制到 `build` 目录
+
+### 4. 构建 Docker 镜像
+
+在本地构建完成后，可以构建 Docker 镜像：
+
+```bash
+# 构建完整服务镜像
 docker build -t ghcr.io/401U/gmv:latest .
+
+# 构建仅信令服务镜像
+docker build -t ghcr.io/401U/gmv-session:latest -f Dockerfile.session .
+
+# 构建仅流媒体服务镜像
+docker build -t ghcr.io/401U/gmv-stream:latest -f Dockerfile.stream .
+
+# 构建前端服务镜像
+docker build -t ghcr.io/401U/gmv-frontend:latest -f Dockerfile.frontend .
 ```
 
 #### 构建仅信令服务镜像
